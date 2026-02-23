@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TicTacToe Elite</title>
+    <style>
+        :root {
+            --bg: #08080a;
+            --tile: #1a1a20;
+            --x-color: #00e5ff;
+            --o-color: #ff007b;
+            --text: #ffffff;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* Menu */
+        #menu { text-align: center; }
+        .btn {
+            background: none;
+            border: 2px solid #333;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: 1rem;
+            margin: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+            width: 220px;
+        }
+        .btn:hover { border-color: var(--x-color); box-shadow: 0 0 15px var(--x-color); }
+
+        /* Game UI */
+        #game { display: none; text-align: center; }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 15px;
+            margin: 20px auto;
+        }
+
+        .cell {
+            background: var(--tile);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* --- CSS ANIMATIONS FOR X --- */
+        .x-shape {
+            position: relative;
+            width: 60px;
+            height: 60px;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .x-shape::before, .x-shape::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 60px;
+            height: 8px;
+            background: var(--x-color);
+            border-radius: 4px;
+            box-shadow: 0 0 15px var(--x-color);
+        }
+        .x-shape::before { transform: translateY(-50%) rotate(45deg); }
+        .x-shape::after { transform: translateY(-50%) rotate(-45deg); }
+
+        /* --- CSS ANIMATIONS FOR O --- */
+        .o-shape {
+            width: 50px;
+            height: 50px;
+            border: 8px solid var(--o-color);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--o-color);
+            animation: expand 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes expand {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Score & Footer */
+        .footer { font-size: 0.9rem; opacity: 0.7; margin-top: 20px; }
+        #status { font-size: 1.2rem; margin-bottom: 10px; height: 1.5em; color: var(--x-color); }
+        b { color: var(--x-color); }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>NEON GRID</h1>
+        <button class="btn" onclick="start('p2')">2 PLAYERS</button><br>
+        <button class="btn" onclick="start('cpu')">VS COMPUTER</button>
+    </div>
+
+    <div id="game">
+        <div id="status">Your Turn</div>
+        <div class="grid">
+            <div class="cell" onclick="tap(0)"></div>
+            <div class="cell" onclick="tap(1)"></div>
+            <div class="cell" onclick="tap(2)"></div>
+            <div class="cell" onclick="tap(3)"></div>
+            <div class="cell" onclick="tap(4)"></div>
+            <div class="cell" onclick="tap(5)"></div>
+            <div class="cell" onclick="tap(6)"></div>
+            <div class="cell" onclick="tap(7)"></div>
+            <div class="cell" onclick="tap(8)"></div>
+        </div>
+        <div class="footer">
+            Total Wins: <b id="score">0</b><br>
+            <small>Last Result: <span id="last">None</span></small>
+        </div>
+    </div>
+
+    <script>
+        let board = Array(9).fill(null);
+        let active = true;
+        let pvp = false;
+        let turn = 'X';
+        let winCount = localStorage.getItem('ttt_score') || 0;
+
+        document.getElementById('score').innerText = winCount;
+
+        function start(mode) {
+            pvp = (mode === 'p2');
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('game').style.display = 'block';
+            reset();
+        }
+
+        function tap(i) {
+            if (!active || board[i]) return;
+            move(i, turn);
+            
+            if (active && !pvp) {
+                active = false;
+                setTimeout(cpuLogic, 600);
+            }
+        }
+
+        function move(i, p) {
+            board[i] = p;
+            const el = document.querySelectorAll('.cell')[i];
+            el.innerHTML = p === 'X' ? '<div class="x-shape"></div>' : '<div class="o-shape"></div>';
+            
+            if (checkWin(board, p)) {
+                finish(p === 'X' ? "X Wins!" : "O Wins!");
+                if(p === 'X') {
+                    winCount++;
+                    localStorage.setItem('ttt_score', winCount);
+                    document.getElementById('score').innerText = winCount;
+                }
+            } else if (!board.includes(null)) {
+                finish("Draw!");
+            } else {
+                turn = turn === 'X' ? 'O' : 'X';
+                document.getElementById('status').innerText = (turn === 'X' ? "X's Turn" : "O's Turn");
+            }
+        }
+
+        function cpuLogic() {
+            let best = -Infinity, choice;
+            for(let i=0; i<9; i++) {
+                if(!board[i]) {
+                    board[i] = 'O';
+                    let s = minimax(board, 0, false);
+                    board[i] = null;
+                    if(s > best) { best = s; choice = i; }
+                }
+            }
+            move(choice, 'O');
+            active = true;
+        }
+
+        function minimax(b, d, isM) {
+            if(checkWin(b, 'O')) return 10;
+            if(checkWin(b, 'X')) return -10;
+            if(!b.includes(null)) return 0;
+            let scores = [];
+            for(let i=0; i<9; i++) {
+                if(!b[i]) {
+                    b[i] = isM ? 'O' : 'X';
+                    scores.push(minimax(b, d+1, !isM));
+                    b[i] = null;
+                }
+            }
+            return isM ? Math.max(...scores) : Math.min(...scores);
+        }
+
+        function checkWin(b, p) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return lines.some(l => l.every(i => b[i] === p));
+        }
+
+        function finish(m) {
+            active = false;
+            document.getElementById('status').innerText = m;
+            document.getElementById('last').innerText = m;
+            setTimeout(reset, 2000);
+        }
+
+        function reset() {
+            board = Array(9).fill(null);
+            turn = 'X';
+            active = true;
+            document.querySelectorAll('.cell').forEach(c => c.innerHTML = "");
+            document.getElementById('status').innerText = "X's Turn";
+        }
+    </script>
+</body>
+</html>
